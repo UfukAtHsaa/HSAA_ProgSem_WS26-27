@@ -1,7 +1,7 @@
 # Angular + Spring Boot, Hello World
 
-A single-page Angular app that renders a greeting fetched from a Spring Boot REST
-API. One command brings the whole stack up.
+A single-page Angular app on top of a Spring Boot REST API: a small stock broker
+used as the running example in the lectures. One command brings the whole stack up.
 
 - **Frontend** — Angular 22, built to static files and served by nginx
 - **Backend** — Spring Boot 4.1.1 on Java 21, exposing `GET /api/hello` and the broker example (see below)
@@ -16,7 +16,8 @@ cp .env.example .env          # once: local passwords, gitignored
 docker-compose up -d --build
 ```
 
-Open <http://localhost> — you should see the greeting with its timestamp.
+Open <http://localhost> and sign in as `anna@example.org` with the `KUNDE_PASSWORD`
+from your `.env`.
 
 ```bash
 curl http://localhost/api/hello    # relative path, proxied by nginx
@@ -79,7 +80,7 @@ Both suites run inside the normal builds, so `docker-compose up --build` already
 executes them. To run them on the host:
 
 ```bash
-cd backend  && ./mvnw verify            # 27 tests + coverage report in target/site/jacoco/index.html (H2 in memory), needs a JDK 21
+cd backend  && ./mvnw verify            # 41 tests + coverage report in target/site/jacoco/index.html (H2 in memory), needs a JDK 21
 cd frontend && npm install && npx ng test
 ```
 
@@ -183,6 +184,73 @@ laufen lassen (IntelliJ: Rechtsklick auf `src/test/java` → Run Tests, oder
 
 Live im Browser statt im Test: Demo 1 umschalten, `docker-compose up -d --build --wait`
 mit `FX_API_URL=http://nirgendwo.invalid` in der `.env`, dann `/quote` aufrufen: 500 statt 200.
+
+## Beispiel aus Vorlesung 6: Storno, Durchstich und Tests wie ein Nutzer
+
+Kundinnen stornieren offene Orders, das Geld geht zurück aufs Konto. Daran zeigen
+wir den ganzen Weg vom Knopf bis in die Datenbank und die drei Testarten.
+
+**Neu anlegen:** Orders haben jetzt einen Status, Kunden ein Guthaben, und es gibt
+einen zweiten Kunden (`ben@example.org`, gleiches Passwort wie Anna). Wer den Stack
+schon vorher gestartet hatte: `docker-compose down -v`, dann neu starten.
+
+### Der Durchstich: Storno vom Knopf bis in die Datenbank
+
+| Nr. | Station | Datei |
+| --- | --- | --- |
+| 1 | Knopf „Stornieren“ | `frontend/src/app/app.html` |
+| 2 | Klick-Methode in der Komponente | `frontend/src/app/app.ts` → `cancel(order)` |
+| 3 | HTTP-Aufruf `PATCH /api/orders/{id}` | `frontend/src/app/broker-api.service.ts` → `cancel(id)` |
+| 4 | Anmeldedaten an jeden Request | `frontend/src/app/auth.interceptor.ts` |
+| 5 | nginx leitet `/api/` an das Backend | `frontend/nginx.conf` |
+| 6 | Türsteher: angemeldet? | `security/SecurityConfig.java` |
+| 7 | Controller: HTTP → Java, wer ist angemeldet (`Principal`) | `broker/OrderController.java` → `changeStatus` |
+| 8 | Service: eigene Order? offen? Geld zurück, alles in einer Transaktion | `broker/OrderService.java` → `cancel` |
+| 9 | Regel „nur offene Orders“ | `broker/Order.java` → `cancel()` |
+| 10 | Repository und SQL (`UPDATE orders …`, `UPDATE app_user …`) | `OrderRepository`, `AppUserRepository`, im Log: `docker-compose logs -f backend` |
+| 11 | Fehler als Problem Details (409, 404) | `broker/ApiExceptionHandler.java` |
+| 12 | Antwort im UI: Meldung, neuer Status | `app.ts` → `showError`, `reload` |
+
+### Drei Testarten für dieselbe Anforderung
+
+| Testart | Datei | Was er beweist |
+| --- | --- | --- |
+| Unit-Test, ohne Spring | `OrderTests.java` | Regel „nur offene Orders“ in der Entity |
+| Integrationstest, ganze App mit H2 | `OrderCancelApiTests.java` | Storno, 409, **Ben bekommt 404 für Annas Order** (R1), 401 |
+| Transaktion | `OrderCancelTransactionTests.java` | Absturz nach der Gutschrift: alles zurückgerollt |
+| Gegenbeispiel: Controller-Test mit Mock | `OrderControllerMockTests.java` | nur, dass der Controller aus einer Exception 404 macht |
+| Komponententest Angular | `frontend/src/app/app.spec.ts` | Klick schickt PATCH, Fehlermeldung aus `detail` |
+| End-to-End im Browser (Playwright) | `e2e/tests/*.spec.ts` | was die Kundin sieht: Meldung, Status, Guthaben |
+
+Anforderung mit Akzeptanzkriterien und Zuordnung zu den Tests:
+`docs/anforderungen/0003-order-stornieren.md`, Entscheidung: `docs/adr/0004-...`.
+Aufrufe zum Ausprobieren: `http/broker.http`, Nr. 19 bis 25.
+
+### End-to-End-Tests starten
+
+Der Stack muss laufen (`docker-compose up -d --build --wait`), die `.env` muss da sein.
+Node.js 22 oder neuer.
+
+```bash
+cd e2e
+npm install
+npx playwright install chromium   # einmal: lädt den Browser
+npx playwright test               # alle Tests, Ergebnis in der Konsole
+npx playwright test --ui          # Oberfläche: Schritte ansehen, Zeitreise durch den Test
+npx playwright show-report        # HTML-Bericht, bei Fehlern mit Screenshot und Trace
+npx playwright codegen localhost  # klicken und Testcode mitschreiben lassen
+```
+
+Ohne Node auf dem Rechner, im Container:
+`docker run --rm --network host --ipc=host -v "$PWD":/w -w /w/e2e mcr.microsoft.com/playwright:v1.66.0-noble npx playwright test`
+
+### Demo: Code kaputt machen, Test wird rot
+
+| Nr. | Wo | Was ändern | Was rot wird | Botschaft |
+| --- | --- | --- | --- | --- |
+| 5 | `OrderService.ownOrder` | Zeile mit `.filter(...)` auskommentieren | 2 × `OrderCancelApiTests` (Ben → 404). `OrderControllerMockTests` bleibt **grün** | Ein Mock-Test beweist keine Eigentümer-Prüfung. Für R1 zählt der Test mit echtem Service und zweitem Kunden |
+| 6 | `OrderService.cancel` | `@Transactional` auskommentieren | `OrderCancelTransactionTests` | Ohne Transaktion: Geld gutgeschrieben, Order noch offen, Kundin kann zweimal stornieren |
+| 7 | `frontend/src/app/app.html` | Knopftext „Stornieren“ in „Storno“ ändern, `docker-compose up -d --build --wait frontend` | `stornieren.spec.ts` (beide) | Der E2E-Test sucht den Knopf wie ein Mensch, über seinen Text |
 
 ## Corporate TLS interception
 

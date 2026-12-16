@@ -100,3 +100,57 @@ GET {{host}}/api/instruments/SAP/quote?currency=US
 ### 18. API weg: in der .env FX_API_URL=http://nirgendwo.invalid setzen, docker-compose up -d, dann nochmal 15
 ### Erwartet: 200, price null, rateAvailable false
 GET {{host}}/api/instruments/SAP/quote?currency=USD
+
+### ---------- Vorlesung 6: Storno ----------
+### Erst Nr. 5 ausführen und die id aus der Antwort unten bei @order eintragen.
+@order = 1
+
+### 19. Mein Konto: Guthaben
+### Erwartet: 200, email und balance
+GET {{host}}/api/account
+Authorization: Basic {{kunde}} {{kundePw}}
+
+### 20. Eigene Order stornieren
+### Erwartet: 200, status CANCELLED. Danach Nr. 19: Guthaben ist zurück
+PATCH {{host}}/api/orders/{{order}}
+Authorization: Basic {{kunde}} {{kundePw}}
+Content-Type: application/json
+
+{ "status": "CANCELLED" }
+
+### 21. Noch einmal stornieren
+### Erwartet: 409, Problem Details "ist schon storniert"
+PATCH {{host}}/api/orders/{{order}}
+Authorization: Basic {{kunde}} {{kundePw}}
+Content-Type: application/json
+
+{ "status": "CANCELLED" }
+
+### 22. Ben storniert Annas Order (R1: nur eigene Daten)
+### Erwartet: 404, nicht 403: Ben erfährt nicht einmal, dass es die Order gibt
+PATCH {{host}}/api/orders/{{order}}
+Authorization: Basic {{kunde2}} {{kundePw}}
+Content-Type: application/json
+
+{ "status": "CANCELLED" }
+
+### 23. Ben liest Annas Order
+### Erwartet: 404
+GET {{host}}/api/orders/{{order}}
+Authorization: Basic {{kunde2}} {{kundePw}}
+
+### 24. Kundin will selbst "ausgeführt" setzen
+### Erwartet: 400
+PATCH {{host}}/api/orders/{{order}}
+Authorization: Basic {{kunde}} {{kundePw}}
+Content-Type: application/json
+
+{ "status": "EXECUTED" }
+
+### 25. Admin führt eine Order aus (neue Order mit Nr. 5 anlegen, id oben eintragen)
+### Erwartet: 200, status EXECUTED. Danach Storno (Nr. 20): 409
+PATCH {{host}}/api/admin/orders/{{order}}
+Authorization: Basic {{admin}} {{adminPw}}
+Content-Type: application/json
+
+{ "status": "EXECUTED" }

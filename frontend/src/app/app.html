@@ -1,13 +1,71 @@
 <main class="page">
-  <h1>Angular &amp; Spring Boot</h1>
+  <h1>Broker</h1>
 
-  @if (loading()) {
-    <p class="status">Loading greeting&hellip;</p>
-  } @else if (errorMessage(); as message) {
-    <p class="status error">{{ message }}</p>
-    <button type="button" (click)="load()">Try again</button>
-  } @else if (greeting(); as greeting) {
-    <p class="greeting">{{ greeting.message }}</p>
-    <p class="meta">Served by the backend at {{ greeting.servedAt | date: 'medium' }}</p>
+  @if (message(); as text) {
+    <p class="status ok" role="status">{{ text }}</p>
+  }
+  @if (error(); as text) {
+    <p class="status error" role="alert">{{ text }}</p>
+  }
+
+  @if (account(); as me) {
+    <p class="account">
+      Angemeldet als {{ me.email }} · Guthaben
+      <strong data-testid="balance">{{ me.balance | currency: 'EUR' : 'symbol' : '1.2-2' : 'de' }}</strong>
+      <button type="button" class="link" (click)="logout()">Abmelden</button>
+    </p>
+
+    <h2>Wertpapiere</h2>
+    <table>
+      <thead>
+        <tr><th>Symbol</th><th>Name</th><th>Preis</th><th>Menge</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (i of instruments(); track i.symbol) {
+          <tr>
+            <td>{{ i.symbol }}</td>
+            <td>{{ i.name }}</td>
+            <td>{{ i.price | currency: 'EUR' : 'symbol' : '1.2-2' : 'de' }}</td>
+            <td><input #qty type="number" min="1" value="1" [attr.aria-label]="'Menge ' + i.symbol" /></td>
+            <td><button type="button" (click)="buy(i.symbol, qty.valueAsNumber)">{{ i.symbol }} kaufen</button></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <h2>Meine Orders</h2>
+    @if (orders().length === 0) {
+      <p>Noch keine Orders.</p>
+    } @else {
+      <table>
+        <thead>
+          <tr><th>Nr.</th><th>Wertpapier</th><th>Menge</th><th>Betrag</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (o of orders(); track o.id) {
+            <tr [attr.data-testid]="'order-' + o.id">
+              <td>{{ o.id }}</td>
+              <td>{{ o.symbol }}</td>
+              <td>{{ o.quantity }}</td>
+              <td>{{ o.price * o.quantity | currency: 'EUR' : 'symbol' : '1.2-2' : 'de' }}</td>
+              <td>{{ statusLabel[o.status] }}</td>
+              <td>
+                <!-- Station 1 im Durchstich: Der Knopf. Nur bei offenen Orders sichtbar,
+                     die Regel prüft trotzdem das Backend (die Seite kann veraltet sein). -->
+                @if (o.status === 'OPEN') {
+                  <button type="button" (click)="cancel(o)">Stornieren</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  } @else {
+    <form class="login" (submit)="$event.preventDefault(); login(email.value, password.value)">
+      <label>E-Mail <input #email type="email" name="email" autocomplete="username" /></label>
+      <label>Passwort <input #password type="password" name="password" autocomplete="current-password" /></label>
+      <button type="submit">Anmelden</button>
+    </form>
   }
 </main>

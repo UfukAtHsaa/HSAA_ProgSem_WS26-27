@@ -3,6 +3,8 @@ package com.example.hello.broker;
 import java.math.BigDecimal;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -29,6 +31,10 @@ public class Order {
 	private String internalNote;
 
 	private Long ownerId;
+
+	/** Als Text speichern ("OPEN"), nicht als Zahl: sonst verrutscht alles, wenn jemand die Reihenfolge im Enum ändert. */
+	@Enumerated(EnumType.STRING)
+	private OrderStatus status = OrderStatus.OPEN;
 
 	protected Order() {
 		// für JPA
@@ -67,5 +73,38 @@ public class Order {
 
 	public Long getOwnerId() {
 		return ownerId;
+	}
+
+	public OrderStatus getStatus() {
+		return status;
+	}
+
+	/** Gesamtbetrag: Preis mal Menge. */
+	public BigDecimal total() {
+		return price.multiply(BigDecimal.valueOf(quantity));
+	}
+
+	/** Die Regel steht beim Objekt, das sie betrifft: Nur eine offene Order lässt sich stornieren. */
+	public void cancel() {
+		if (status != OrderStatus.OPEN) {
+			throw new ConflictException("Order " + id + " ist schon " + label(status) + " und lässt sich nicht mehr stornieren.");
+		}
+		status = OrderStatus.CANCELLED;
+	}
+
+	/** Die Börse hat die Order ausgeführt (bei uns: ein Admin). */
+	public void execute() {
+		if (status != OrderStatus.OPEN) {
+			throw new ConflictException("Order " + id + " ist schon " + label(status) + ".");
+		}
+		status = OrderStatus.EXECUTED;
+	}
+
+	private static String label(OrderStatus s) {
+		return switch (s) {
+			case OPEN -> "offen";
+			case EXECUTED -> "ausgeführt";
+			case CANCELLED -> "storniert";
+		};
 	}
 }

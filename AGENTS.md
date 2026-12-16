@@ -38,9 +38,10 @@ No linter is configured. `frontend/.prettierrc` exists; format with
 ## Where things live
 
 - `backend/src/main/java/com/example/hello/` — REST API (`Greeting`, `GreetingController`)
-- `backend/src/main/java/com/example/hello/broker/` and `security/` — broker example from lecture 3
+- `backend/src/main/java/com/example/hello/broker/` and `security/` — broker example from lectures 3, 5 and 6
 - `http/broker.http` — every broker endpoint with success and error case
-- `frontend/src/app/` — Angular components, `greeting.service.ts`
+- `frontend/src/app/` — Angular broker UI (`app.*`, `broker-api.service.ts`, `auth.interceptor.ts`)
+- `e2e/` — Playwright end-to-end tests against the running stack (lecture 6)
 - `frontend/nginx.conf` — static hosting **and** the `/api` reverse proxy
 - `docker-compose.yml` — service wiring; `backend` is deliberately not published
 - `.opencode/skills/adr/` — ADR skill; it writes records into `docs/adr/`

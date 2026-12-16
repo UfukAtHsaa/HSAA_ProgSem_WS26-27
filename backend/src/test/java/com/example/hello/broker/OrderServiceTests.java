@@ -28,7 +28,9 @@ class OrderServiceTests {
 	@Test
 	void priceComesFromTheServerNotFromTheClient() {
 		when(instruments.findBySymbol("SAP")).thenReturn(Optional.of(new Instrument("SAP", "SAP SE", new BigDecimal("231.40"))));
-		when(users.findByEmail("anna@example.org")).thenReturn(Optional.of(new AppUser("anna@example.org", "hash", "KUNDE")));
+		AppUser anna = new AppUser("anna@example.org", "hash", "KUNDE");
+		anna.credit(new BigDecimal("1000"));
+		when(users.findByEmail("anna@example.org")).thenReturn(Optional.of(anna));
 		when(orders.save(any(Order.class))).thenAnswer(call -> call.getArgument(0));
 
 		OrderDto order = service.place(new CreateOrderRequest("SAP", 3), "anna@example.org");

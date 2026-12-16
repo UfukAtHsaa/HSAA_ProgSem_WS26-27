@@ -1,5 +1,7 @@
 package com.example.hello.security;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -20,6 +22,9 @@ public class AppUser {
 
 	/** "ADMIN" oder "KUNDE". Spring macht daraus ROLE_ADMIN bzw. ROLE_KUNDE. */
 	private String role;
+
+	/** Guthaben auf dem Verrechnungskonto in Euro. Eine Order bucht ab, ein Storno bucht zurück. */
+	private BigDecimal balance = BigDecimal.ZERO;
 
 	protected AppUser() {
 		// für JPA
@@ -45,5 +50,17 @@ public class AppUser {
 
 	public String getRole() {
 		return role;
+	}
+
+	public BigDecimal getBalance() {
+		return balance;
+	}
+
+	public void debit(BigDecimal amount) {
+		balance = balance.subtract(amount);
+	}
+
+	public void credit(BigDecimal amount) {
+		balance = balance.add(amount);
 	}
 }

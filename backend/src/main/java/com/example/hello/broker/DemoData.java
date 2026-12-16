@@ -11,7 +11,9 @@ import com.example.hello.security.AppUser;
 import com.example.hello.security.AppUserRepository;
 
 /**
- * Beispieldaten beim ersten Start: drei Wertpapiere, ein Admin, eine Kundin.
+ * Beispieldaten beim ersten Start: drei Wertpapiere, ein Admin, zwei Kunden mit je 10.000 € Guthaben.
+ * Anna und Ben haben dasselbe Passwort (KUNDE_PASSWORD). Ben gibt es, damit man zeigen kann,
+ * dass er Annas Orders weder sieht noch storniert.
  * Die Passwörter kommen aus Umgebungsvariablen (.env), nie aus dem Code.
  */
 @Component
@@ -40,9 +42,16 @@ public class DemoData implements CommandLineRunner {
 			instruments.save(new Instrument("SIE", "Siemens AG", new BigDecimal("198.75")));
 			instruments.save(new Instrument("ALV", "Allianz SE", new BigDecimal("312.10")));
 		}
-		if (users.count() == 0) {
-			users.save(new AppUser("admin@broker.local", encoder.encode(adminPassword), "ADMIN"));
-			users.save(new AppUser("anna@example.org", encoder.encode(kundePassword), "KUNDE"));
+		createIfMissing("admin@broker.local", adminPassword, "ADMIN", BigDecimal.ZERO);
+		createIfMissing("anna@example.org", kundePassword, "KUNDE", new BigDecimal("10000.00"));
+		createIfMissing("ben@example.org", kundePassword, "KUNDE", new BigDecimal("10000.00"));
+	}
+
+	private void createIfMissing(String email, String password, String role, BigDecimal balance) {
+		if (users.findByEmail(email).isEmpty()) {
+			AppUser user = new AppUser(email, encoder.encode(password), role);
+			user.credit(balance);
+			users.save(user);
 		}
 	}
 }
