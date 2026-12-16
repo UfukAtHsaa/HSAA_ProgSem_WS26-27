@@ -241,8 +241,9 @@ npx playwright show-report        # HTML-Bericht, bei Fehlern mit Screenshot und
 npx playwright codegen localhost  # klicken und Testcode mitschreiben lassen
 ```
 
-Ohne Node auf dem Rechner, im Container:
-`docker run --rm --network host --ipc=host -v "$PWD":/w -w /w/e2e mcr.microsoft.com/playwright:v1.66.0-noble npx playwright test`
+Ohne Node auf dem Rechner, im Container (aus dem Projektordner):
+`docker run --rm --network host --ipc=host -v "$PWD":/w -w /w/e2e mcr.microsoft.com/playwright:v1.66.0-noble npx playwright test`.
+Die Oberfläche geht auch so: ans Ende `--ui-host=0.0.0.0 --ui-port=9323` hängen und <http://localhost:9323> im Browser öffnen.
 
 ### Demo: Code kaputt machen, Test wird rot
 
